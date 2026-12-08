@@ -44,7 +44,7 @@
   .done{position:fixed;inset:0;background:var(--bg);display:none;place-items:center;text-align:center;padding:30px;z-index:20}
   .done.show{display:grid}
   .tick{font-size:44px}
-  .fallback{display:none;margin:10px 16px;padding:10px;background:var(--bg2);border-radius:10px;font-size:12px;color:var(--hint);word-break:break-all}
+  .fallback{display:none;margin:8px 12px;padding:10px 12px;background:#3a1d1d;border:1px solid #a33;border-radius:10px;font-size:12px;color:#ffb4b4;word-break:break-word}
 </style>
 </head>
 <body>
@@ -52,8 +52,8 @@
   <h1>Check-in</h1>
   <div class="sub" id="when">slide, then send</div>
 </header>
-<div id="items"></div>
 <div class="fallback" id="fallback"></div>
+<div id="items"></div>
 <footer>
   <button class="ghost" id="reset" type="button">reset</button>
   <button id="send" type="button">Send</button>
@@ -111,6 +111,11 @@ document.getElementById("send").onclick = () => {
   const p = payload();
   try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(ITEMS.map(([k], i) => [k, vals[i]])))); } catch(e) {}
   const f = document.getElementById("fallback");
+  const fail = (msg) => {
+    f.textContent = msg + " | payload: " + p;
+    f.style.display = "block";
+    window.scrollTo({top: 0, behavior: "smooth"});
+  };
   // Reply-keyboard web apps arrive with an EMPTY initData — never gate on it. Just try sendData;
   // it throws when the page was not opened from the bot's button (e.g. opened in a normal browser).
   if (tg && typeof tg.sendData === "function") {
@@ -122,16 +127,19 @@ document.getElementById("send").onclick = () => {
       setTimeout(() => { try { tg.close(); } catch(e) {} }, 650);
       return;
     } catch (err) {
-      f.style.display = "block";
-      f.textContent = "sendData failed: " + (err && err.message ? err.message : err) +
-        " [initData " + ((tg.initData || "").length) + " chars] — copy and paste this in the chat: " + p;
+      fail("sendData failed: " + (err && err.message ? err.message : err) +
+        " [v" + (tg.version || "?") + " initData " + ((tg.initData || "").length) + "]");
       return;
     }
   }
-  f.style.display = "block";
-  f.textContent = "not opened inside Telegram — copy and paste this in the chat: " + p;
+  fail("Telegram bridge not loaded (no sendData) — page opened outside Telegram?");
 };
 
+if (!tg) {
+  const f = document.getElementById("fallback");
+  f.textContent = "Telegram bridge missing: telegram-web-app.js did not load. Sliders work, Send cannot.";
+  f.style.display = "block";
+}
 if (tg) {
   tg.ready(); tg.expand();
   try { tg.setHeaderColor("secondary_bg_color"); } catch(e) {}
