@@ -110,17 +110,26 @@ function payload(){ return vals.join(" "); }
 document.getElementById("send").onclick = () => {
   const p = payload();
   try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(ITEMS.map(([k], i) => [k, vals[i]])))); } catch(e) {}
-  if (tg && tg.initData !== undefined && tg.initData !== "" ) {
-    tg.sendData(p);
-    document.getElementById("donemsg").textContent = "sent to chat";
-    document.getElementById("done").classList.add("show");
-    setTimeout(() => { try { tg.close(); } catch(e) {} }, 700);
-  } else {
-    const f = document.getElementById("fallback");
-    f.style.display = "block";
-    f.textContent = p + "  (no Telegram context — long-press to copy)";
-    if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("error");
+  const f = document.getElementById("fallback");
+  // Reply-keyboard web apps arrive with an EMPTY initData — never gate on it. Just try sendData;
+  // it throws when the page was not opened from the bot's button (e.g. opened in a normal browser).
+  if (tg && typeof tg.sendData === "function") {
+    try {
+      tg.sendData(p);
+      document.getElementById("donemsg").textContent = "sent to chat";
+      document.getElementById("done").classList.add("show");
+      if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("success");
+      setTimeout(() => { try { tg.close(); } catch(e) {} }, 650);
+      return;
+    } catch (err) {
+      f.style.display = "block";
+      f.textContent = "sendData failed: " + (err && err.message ? err.message : err) +
+        " [initData " + ((tg.initData || "").length) + " chars] — copy and paste this in the chat: " + p;
+      return;
+    }
   }
+  f.style.display = "block";
+  f.textContent = "not opened inside Telegram — copy and paste this in the chat: " + p;
 };
 
 if (tg) {
